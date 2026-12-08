@@ -121,17 +121,6 @@
 </header>
 
 <div class="banner demo" id="demoBanner">Beispieldaten. Trage über das Zahnrad oben rechts deine ThingSpeak-Daten ein, dann siehst du deine echten Werte.</div>
-<div class="banner warn" id="warnBanner"></div>
-
-<div class="card">
-  <div class="soc-top">
-    <span class="label">Ladezustand (geschätzt)</span>
-    <span class="label" id="socType"></span>
-  </div>
-  <div class="soc-value" id="soc">–</div>
-  <div class="bar"><div id="socBar"></div></div>
-  <div class="hint">Schätzung aus der Spannung. Am genauesten, wenn die Batterie eine Weile in Ruhe war (z. B. nachts ohne Verbraucher).</div>
-</div>
 
 <div class="grid">
   <div class="tile">
@@ -185,31 +174,12 @@
     <label for="sKey">Read API Key (nicht der Write Key!)</label>
     <input id="sKey" placeholder="z. B. ABCD1234…" autocapitalize="characters">
   </div>
-  <div class="row">
-    <div class="field">
-      <label for="sType">Batterietyp</label>
-      <select id="sType">
-        <option value="blei">Blei (AGM/Gel/Nass)</option>
-        <option value="lifepo4">Lithium (LiFePO4)</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="sBlocks">12-V-Batterien in Reihe</label>
-      <input id="sBlocks" type="number" min="1" max="8" step="1">
-    </div>
-  </div>
-  <div class="row">
-    <div class="field">
-      <label for="sWarnV">Warnung unter (V)</label>
-      <input id="sWarnV" type="number" step="0.1">
-    </div>
-    <div class="field">
+  <div class="field">
       <label for="sUnit">Strom wird gesendet in</label>
       <select id="sUnit">
         <option value="mA">mA (Testaufbau)</option>
         <option value="A">A (echte Anlage)</option>
       </select>
-    </div>
   </div>
   <p class="small">Die Daten werden nur auf diesem Gerät gespeichert. Auf jedem Handy einmal eintragen.</p>
   <div class="actions">
@@ -220,7 +190,7 @@
 
 <script>
 // ---------- Einstellungen ----------
-const DEFAULTS = { channel: "", key: "", type: "blei", blocks: 3, warnV: 35.7, unit: "mA" };
+const DEFAULTS = { channel: "", key: "", unit: "mA" };
 
 function loadSettings() {
   try {
@@ -233,25 +203,6 @@ function saveSettings(s) {
 }
 let S = loadSettings();
 let range = "24h";
-
-// ---------- Ladezustand aus Spannung (pro 12-V-Batterie) ----------
-const SOC_TABLES = {
-  blei: [[11.31,0],[11.51,10],[11.66,20],[11.81,30],[11.96,40],[12.10,50],[12.24,60],[12.37,70],[12.50,80],[12.62,90],[12.73,100]],
-  lifepo4: [[10.0,0],[12.0,9],[12.5,14],[12.8,17],[12.9,20],[13.0,30],[13.1,40],[13.2,70],[13.3,90],[13.4,99],[13.6,100]]
-};
-function socFromVoltage(v) {
-  const t = SOC_TABLES[S.type] || SOC_TABLES.blei;
-  const per = v / (S.blocks || 1);
-  if (per <= t[0][0]) return 0;
-  if (per >= t[t.length-1][0]) return 100;
-  for (let k = 1; k < t.length; k++) {
-    if (per <= t[k][0]) {
-      const [v0,s0] = t[k-1], [v1,s1] = t[k];
-      return s0 + (per - v0) / (v1 - v0) * (s1 - s0);
-    }
-  }
-  return 100;
-}
 
 // ---------- Daten holen ----------
 function rangeParams() {
@@ -363,24 +314,6 @@ function render(rows) {
   const ts = valid.map(r => r.temp).filter(x => !isNaN(x));
   if (ts.length) document.getElementById("tSub").textContent = "min " + fmt(Math.min(...ts), 1) + " · max " + fmt(Math.max(...ts), 1);
 
-  // Ladezustand
-  const soc = isNaN(last.v) ? NaN : Math.round(socFromVoltage(last.v));
-  document.getElementById("soc").textContent = isNaN(soc) ? "–" : soc + " %";
-  const bar = document.getElementById("socBar");
-  bar.style.width = (isNaN(soc) ? 0 : soc) + "%";
-  bar.style.background = soc >= 50 ? "var(--green)" : soc >= 25 ? "var(--yellow)" : "var(--red)";
-  document.getElementById("socType").textContent = (S.type === "lifepo4" ? "LiFePO4" : "Blei") + " · " + S.blocks + "×12 V";
-
-  // Warnungen
-  const warns = [];
-  if (!isNaN(last.v) && last.v < S.warnV) warns.push("Spannung niedrig: " + fmt(last.v, 2) + " V (Grenze " + fmt(S.warnV, 1) + " V)");
-  if (!isNaN(last.temp) && last.temp > 40) warns.push("Batterie warm: " + fmt(last.temp, 1) + " °C");
-  if (!isNaN(last.temp) && last.temp < 0) warns.push("Frost an der Batterie: " + fmt(last.temp, 1) + " °C");
-  if (!demo && ageMin > 15) warns.push("Seit " + Math.round(ageMin) + " Minuten keine neuen Daten");
-  const wb = document.getElementById("warnBanner");
-  wb.innerHTML = warns.join("<br>");
-  wb.classList.toggle("show", warns.length > 0);
-
   // Diagramme
   const useMilli = valid.every(r => isNaN(r.i) || Math.abs(r.i) < 1);
   document.getElementById("cIunit").textContent = useMilli ? "mA" : "A";
@@ -412,9 +345,6 @@ const dlg = document.getElementById("dlg");
 document.getElementById("btnSettings").onclick = () => {
   document.getElementById("sChannel").value = S.channel;
   document.getElementById("sKey").value = S.key;
-  document.getElementById("sType").value = S.type;
-  document.getElementById("sBlocks").value = S.blocks;
-  document.getElementById("sWarnV").value = S.warnV;
   document.getElementById("sUnit").value = S.unit;
   dlg.showModal();
 };
@@ -423,9 +353,6 @@ document.getElementById("btnSave").onclick = () => {
   S = {
     channel: document.getElementById("sChannel").value.trim(),
     key: document.getElementById("sKey").value.trim(),
-    type: document.getElementById("sType").value,
-    blocks: parseInt(document.getElementById("sBlocks").value) || 3,
-    warnV: parseFloat(document.getElementById("sWarnV").value) || DEFAULTS.warnV,
     unit: document.getElementById("sUnit").value
   };
   saveSettings(S);
@@ -435,6 +362,8 @@ document.getElementById("btnSave").onclick = () => {
 
 refresh();
 setInterval(refresh, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+window.addEventListener("pageshow", refresh);
 </script>
 </body>
 </html>
