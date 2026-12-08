@@ -37,13 +37,14 @@
     margin-right: auto;
   }
   header {
-    display: flex;
+    display: grid;
+    grid-template-columns: 40px 1fr 40px;
     align-items: center;
-    justify-content: space-between;
-    margin-bottom: 14px;
+    margin: 6px 0 18px;
   }
-  h1 { font-size: 22px; margin: 0; letter-spacing: 0.2px; }
-  .status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+  header .title { text-align: center; }
+  h1 { font-size: 30px; margin: 0; letter-spacing: 0.2px; font-weight: 750; }
+  .status { font-size: 13px; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
   .dot.ok { background: var(--green); }
   .dot.old { background: var(--red); }
@@ -72,6 +73,7 @@
 
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
   .tile { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+  .tile .label { font-size: 15px; font-weight: 650; color: var(--text); }
   .tile .val { font-size: 26px; font-weight: 650; margin-top: 4px; }
   .tile .unit { font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 3px; }
   .tile .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -113,7 +115,8 @@
 <body>
 
 <header>
-  <div>
+  <div></div>
+  <div class="title">
     <h1>Solaranlage</h1>
     <div class="status"><span class="dot" id="dot"></span><span id="statusText">Lade Daten …</span></div>
   </div>
@@ -126,22 +129,18 @@
   <div class="tile">
     <div class="label">Spannung</div>
     <div class="val"><span id="vVal">–</span><span class="unit">V</span></div>
-    <div class="sub" id="vSub">&nbsp;</div>
   </div>
   <div class="tile">
     <div class="label">Strom</div>
     <div class="val"><span id="iVal">–</span><span class="unit" id="iUnit">A</span></div>
-    <div class="sub" id="iSub">&nbsp;</div>
   </div>
   <div class="tile">
     <div class="label">Leistung</div>
     <div class="val"><span id="pVal">–</span><span class="unit">W</span></div>
-    <div class="sub">Spannung × Strom</div>
   </div>
   <div class="tile">
-    <div class="label">Batterie-Temperatur</div>
+    <div class="label">Temperatur</div>
     <div class="val"><span id="tVal">–</span><span class="unit">°C</span></div>
-    <div class="sub" id="tSub">&nbsp;</div>
   </div>
 </div>
 
@@ -303,16 +302,11 @@ function render(rows) {
   document.getElementById("vVal").textContent = fmt(last.v, 2);
   document.getElementById("iVal").textContent = smallI ? fmt(last.i * 1000, 1) : fmt(last.i, 2);
   document.getElementById("iUnit").textContent = smallI ? "mA" : "A";
-  document.getElementById("iSub").textContent = isNaN(last.i) ? " " : (last.i > 0.05 ? "lädt" : last.i < -0.05 ? "entlädt" : "Ruhe");
   const p = last.v * last.i;
   document.getElementById("pVal").textContent = Math.abs(p) < 10 ? fmt(p, 2) : fmt(p, 0);
   document.getElementById("tVal").textContent = fmt(last.temp, 1);
 
   // Min/Max im Zeitraum
-  const vs = valid.map(r => r.v).filter(x => !isNaN(x));
-  if (vs.length) document.getElementById("vSub").textContent = "min " + fmt(Math.min(...vs), 1) + " · max " + fmt(Math.max(...vs), 1);
-  const ts = valid.map(r => r.temp).filter(x => !isNaN(x));
-  if (ts.length) document.getElementById("tSub").textContent = "min " + fmt(Math.min(...ts), 1) + " · max " + fmt(Math.max(...ts), 1);
 
   // Diagramme
   const useMilli = valid.every(r => isNaN(r.i) || Math.abs(r.i) < 1);
