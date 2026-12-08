@@ -49,7 +49,7 @@
   .dot.old { background: var(--red); }
   button.icon {
     background: var(--card); border: 1px solid var(--line); color: var(--text);
-    width: 40px; height: 40px; border-radius: 12px; font-size: 19px; cursor: pointer;
+    width: 40px; height: 40px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center;
   }
   .banner {
     padding: 10px 12px; border-radius: 12px; margin-bottom: 10px; font-size: 14px;
@@ -114,13 +114,13 @@
 
 <header>
   <div>
-    <h1>☀️ Solaranlage</h1>
+    <h1>Solaranlage</h1>
     <div class="status"><span class="dot" id="dot"></span><span id="statusText">Lade Daten …</span></div>
   </div>
-  <button class="icon" id="btnSettings" aria-label="Einstellungen">⚙️</button>
+  <button class="icon" id="btnSettings" aria-label="Einstellungen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 </header>
 
-<div class="banner demo" id="demoBanner">Beispieldaten. Trage unter ⚙️ deine ThingSpeak-Daten ein, dann siehst du deine echten Werte.</div>
+<div class="banner demo" id="demoBanner">Beispieldaten. Trage über das Zahnrad oben rechts deine ThingSpeak-Daten ein, dann siehst du deine echten Werte.</div>
 <div class="banner warn" id="warnBanner"></div>
 
 <div class="card">
@@ -373,10 +373,10 @@ function render(rows) {
 
   // Warnungen
   const warns = [];
-  if (!isNaN(last.v) && last.v < S.warnV) warns.push("⚠️ Spannung niedrig: " + fmt(last.v, 2) + " V (Grenze " + fmt(S.warnV, 1) + " V)");
-  if (!isNaN(last.temp) && last.temp > 40) warns.push("🔥 Batterie warm: " + fmt(last.temp, 1) + " °C");
-  if (!isNaN(last.temp) && last.temp < 0) warns.push("❄️ Frost an der Batterie: " + fmt(last.temp, 1) + " °C");
-  if (!demo && ageMin > 15) warns.push("📡 Seit " + Math.round(ageMin) + " Minuten keine neuen Daten");
+  if (!isNaN(last.v) && last.v < S.warnV) warns.push("Spannung niedrig: " + fmt(last.v, 2) + " V (Grenze " + fmt(S.warnV, 1) + " V)");
+  if (!isNaN(last.temp) && last.temp > 40) warns.push("Batterie warm: " + fmt(last.temp, 1) + " °C");
+  if (!isNaN(last.temp) && last.temp < 0) warns.push("Frost an der Batterie: " + fmt(last.temp, 1) + " °C");
+  if (!demo && ageMin > 15) warns.push("Seit " + Math.round(ageMin) + " Minuten keine neuen Daten");
   const wb = document.getElementById("warnBanner");
   wb.innerHTML = warns.join("<br>");
   wb.classList.toggle("show", warns.length > 0);
