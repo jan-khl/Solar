@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Solar">
+<meta name="theme-color" content="#0f1720">
+<title>Solaranlage</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1720;
+    --card: #18222d;
+    --card2: #1f2b38;
+    --text: #e8eef4;
+    --muted: #8a9aab;
+    --line: #2a3846;
+    --green: #3ecf8e;
+    --yellow: #f5c542;
+    --red: #ef5b5b;
+    --blue: #5aa9f0;
+    --orange: #f59f42;
+    --purple: #b48cf2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 24px);
+    max-width: 640px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  h1 { font-size: 22px; margin: 0; letter-spacing: 0.2px; }
+  .status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--green); }
+  .dot.old { background: var(--red); }
+  button.icon {
+    background: var(--card); border: 1px solid var(--line); color: var(--text);
+    width: 40px; height: 40px; border-radius: 12px; font-size: 19px; cursor: pointer;
+  }
+  .banner {
+    padding: 10px 12px; border-radius: 12px; margin-bottom: 10px; font-size: 14px;
+    display: none;
+  }
+  .banner.show { display: block; }
+  .banner.demo { background: #24324a; color: #bcd3f5; }
+  .banner.warn { background: #3d1f22; color: #ffc2c2; border: 1px solid #6b2a2f; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .soc-top { display: flex; align-items: baseline; justify-content: space-between; }
+  .label { font-size: 13px; color: var(--muted); }
+  .soc-value { font-size: 44px; font-weight: 700; line-height: 1.1; }
+  .bar { height: 12px; background: var(--card2); border-radius: 8px; overflow: hidden; margin-top: 10px; }
+  .bar > div { height: 100%; width: 0%; border-radius: 8px; background: var(--green); transition: width .5s; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+  .tile .val { font-size: 26px; font-weight: 650; margin-top: 4px; }
+  .tile .unit { font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 3px; }
+  .tile .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .range { display: flex; gap: 8px; margin: 4px 0 12px; }
+  .range button {
+    flex: 1; padding: 9px 0; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--muted); font-size: 14px; cursor: pointer;
+  }
+  .range button.active { background: var(--card2); color: var(--text); border-color: #3b4d60; }
+
+  .chart-title { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .chart-title b { font-size: 15px; }
+  .chart-box { position: relative; height: 170px; }
+
+  dialog {
+    background: var(--card); color: var(--text); border: 1px solid var(--line);
+    border-radius: 16px; width: min(92vw, 460px); padding: 18px;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h2 { margin: 0 0 12px; font-size: 18px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select {
+    width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); font-size: 16px;
+  }
+  .row { display: flex; gap: 10px; }
+  .row .field { flex: 1; }
+  .actions { display: flex; gap: 10px; margin-top: 6px; }
+  .actions button {
+    flex: 1; padding: 11px; border-radius: 10px; border: 1px solid var(--line);
+    font-size: 15px; cursor: pointer; background: var(--card2); color: var(--text);
+  }
+  .actions button.primary { background: var(--green); color: #0b1a12; border-color: var(--green); font-weight: 650; }
+  .small { font-size: 12px; color: var(--muted); line-height: 1.4; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>☀️ Solaranlage</h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">Lade Daten …</span></div>
+  </div>
+  <button class="icon" id="btnSettings" aria-label="Einstellungen">⚙️</button>
+</header>
+
+<div class="banner demo" id="demoBanner">Beispieldaten. Trage unter ⚙️ deine ThingSpeak-Daten ein, dann siehst du deine echten Werte.</div>
+<div class="banner warn" id="warnBanner"></div>
+
+<div class="card">
+  <div class="soc-top">
+    <span class="label">Ladezustand (geschätzt)</span>
+    <span class="label" id="socType"></span>
+  </div>
+  <div class="soc-value" id="soc">–</div>
+  <div class="bar"><div id="socBar"></div></div>
+  <div class="hint">Schätzung aus der Spannung. Am genauesten, wenn die Batterie eine Weile in Ruhe war (z. B. nachts ohne Verbraucher).</div>
+</div>
+
+<div class="grid">
+  <div class="tile">
+    <div class="label">Spannung</div>
+    <div class="val"><span id="vVal">–</span><span class="unit">V</span></div>
+    <div class="sub" id="vSub">&nbsp;</div>
+  </div>
+  <div class="tile">
+    <div class="label">Strom</div>
+    <div class="val"><span id="iVal">–</span><span class="unit" id="iUnit">A</span></div>
+    <div class="sub" id="iSub">&nbsp;</div>
+  </div>
+  <div class="tile">
+    <div class="label">Leistung</div>
+    <div class="val"><span id="pVal">–</span><span class="unit">W</span></div>
+    <div class="sub">Spannung × Strom</div>
+  </div>
+  <div class="tile">
+    <div class="label">Batterie-Temperatur</div>
+    <div class="val"><span id="tVal">–</span><span class="unit">°C</span></div>
+    <div class="sub" id="tSub">&nbsp;</div>
+  </div>
+</div>
+
+<div class="range" id="range">
+  <button data-range="6h">6 Std</button>
+  <button data-range="24h" class="active">24 Std</button>
+  <button data-range="7d">7 Tage</button>
+</div>
+
+<div class="card">
+  <div class="chart-title"><b>Spannung</b><span class="label">V</span></div>
+  <div class="chart-box"><canvas id="cV"></canvas></div>
+</div>
+<div class="card">
+  <div class="chart-title"><b>Strom</b><span class="label" id="cIunit">A</span></div>
+  <div class="chart-box"><canvas id="cI"></canvas></div>
+</div>
+<div class="card">
+  <div class="chart-title"><b>Temperatur</b><span class="label">°C</span></div>
+  <div class="chart-box"><canvas id="cT"></canvas></div>
+</div>
+
+<dialog id="dlg">
+  <h2>Einstellungen</h2>
+  <div class="field">
+    <label for="sChannel">ThingSpeak Channel-ID</label>
+    <input id="sChannel" inputmode="numeric" placeholder="z. B. 1234567">
+  </div>
+  <div class="field">
+    <label for="sKey">Read API Key (nicht der Write Key!)</label>
+    <input id="sKey" placeholder="z. B. ABCD1234…" autocapitalize="characters">
+  </div>
+  <div class="row">
+    <div class="field">
+      <label for="sType">Batterietyp</label>
+      <select id="sType">
+        <option value="blei">Blei (AGM/Gel/Nass)</option>
+        <option value="lifepo4">Lithium (LiFePO4)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="sBlocks">12-V-Batterien in Reihe</label>
+      <input id="sBlocks" type="number" min="1" max="8" step="1">
+    </div>
+  </div>
+  <div class="row">
+    <div class="field">
+      <label for="sWarnV">Warnung unter (V)</label>
+      <input id="sWarnV" type="number" step="0.1">
+    </div>
+    <div class="field">
+      <label for="sUnit">Strom wird gesendet in</label>
+      <select id="sUnit">
+        <option value="mA">mA (Testaufbau)</option>
+        <option value="A">A (echte Anlage)</option>
+      </select>
+    </div>
+  </div>
+  <p class="small">Die Daten werden nur auf diesem Gerät gespeichert. Auf jedem Handy einmal eintragen.</p>
+  <div class="actions">
+    <button id="btnCancel">Abbrechen</button>
+    <button class="primary" id="btnSave">Speichern</button>
+  </div>
+</dialog>
+
+<script>
+// ---------- Einstellungen ----------
+const DEFAULTS = { channel: "", key: "", type: "blei", blocks: 3, warnV: 35.7, unit: "mA" };
+
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem("solarSettings") || "{}");
+    return Object.assign({}, DEFAULTS, s);
+  } catch (e) { return Object.assign({}, DEFAULTS); }
+}
+function saveSettings(s) {
+  try { localStorage.setItem("solarSettings", JSON.stringify(s)); } catch (e) {}
+}
+let S = loadSettings();
+let range = "24h";
+
+// ---------- Ladezustand aus Spannung (pro 12-V-Batterie) ----------
+const SOC_TABLES = {
+  blei: [[11.31,0],[11.51,10],[11.66,20],[11.81,30],[11.96,40],[12.10,50],[12.24,60],[12.37,70],[12.50,80],[12.62,90],[12.73,100]],
+  lifepo4: [[10.0,0],[12.0,9],[12.5,14],[12.8,17],[12.9,20],[13.0,30],[13.1,40],[13.2,70],[13.3,90],[13.4,99],[13.6,100]]
+};
+function socFromVoltage(v) {
+  const t = SOC_TABLES[S.type] || SOC_TABLES.blei;
+  const per = v / (S.blocks || 1);
+  if (per <= t[0][0]) return 0;
+  if (per >= t[t.length-1][0]) return 100;
+  for (let k = 1; k < t.length; k++) {
+    if (per <= t[k][0]) {
+      const [v0,s0] = t[k-1], [v1,s1] = t[k];
+      return s0 + (per - v0) / (v1 - v0) * (s1 - s0);
+    }
+  }
+  return 100;
+}
+
+// ---------- Daten holen ----------
+function rangeParams() {
+  if (range === "6h") return "minutes=360";
+  if (range === "7d") return "days=7";
+  return "days=1";
+}
+
+async function fetchData() {
+  if (!S.channel || !S.key) return demoData();
+  const url = `https://api.thingspeak.com/channels/${encodeURIComponent(S.channel)}/feeds.json?api_key=${encodeURIComponent(S.key)}&results=8000&${rangeParams()}`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json();
+  if (!j.feeds) throw new Error("Keine Daten – Channel-ID oder Read Key prüfen");
+  return j.feeds.map(f => ({
+    t: Date.parse(f.created_at),
+    v: f.field1 !== null ? parseFloat(f.field1) : NaN,
+    i: f.field2 !== null ? parseFloat(f.field2) / (S.unit === "mA" ? 1000 : 1) : NaN,
+    temp: f.field3 !== null ? parseFloat(f.field3) : NaN
+  }));
+}
+
+function demoData() {
+  const now = Date.now();
+  const hours = range === "6h" ? 6 : range === "7d" ? 168 : 24;
+  const step = range === "7d" ? 30 : 5; // Minuten
+  const out = [];
+  for (let m = hours * 60; m >= 0; m -= step) {
+    const t = now - m * 60000;
+    const d = new Date(t);
+    const h = d.getHours() + d.getMinutes() / 60;
+    const sun = Math.max(0, Math.sin((h - 6) / 14 * Math.PI));
+    const i = sun * 14 - (h > 18 && h < 23 ? 3.5 : 0.4) + (Math.random() - 0.5) * 0.6;
+    const v = 37.4 + sun * 2.6 - (h > 18 && h < 23 ? 0.5 : 0) + (Math.random() - 0.5) * 0.08;
+    const temp = 13 + sun * 6 + (Math.random() - 0.5) * 0.3;
+    out.push({ t, v, i, temp });
+  }
+  return Promise.resolve(out);
+}
+
+// ---------- Diagramme ----------
+function fmtTime(ms) {
+  const d = new Date(ms);
+  if (range === "7d") return d.toLocaleDateString("de-DE", { weekday: "short" }) + " " + d.getHours() + " Uhr";
+  return d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+}
+
+function makeChart(id, color) {
+  const ctx = document.getElementById(id);
+  return new Chart(ctx, {
+    type: "line",
+    data: { datasets: [{ data: [], borderColor: color, backgroundColor: color + "22", fill: true, borderWidth: 2, pointRadius: 0, tension: 0.25 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { title: items => fmtTime(items[0].parsed.x) } }
+      },
+      scales: {
+        x: { type: "linear", grid: { color: "#22303d" },
+             ticks: { color: "#8a9aab", maxTicksLimit: 5, callback: v => fmtTime(v) } },
+        y: { grid: { color: "#22303d" }, ticks: { color: "#8a9aab", maxTicksLimit: 5 } }
+      }
+    }
+  });
+}
+const charts = {
+  v: makeChart("cV", "#5aa9f0"),
+  i: makeChart("cI", "#f59f42"),
+  t: makeChart("cT", "#b48cf2")
+};
+
+// ---------- Anzeige ----------
+function fmt(n, d) { return isNaN(n) ? "–" : n.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d }); }
+
+function render(rows) {
+  const demo = !S.channel || !S.key;
+  document.getElementById("demoBanner").classList.toggle("show", demo);
+
+  const valid = rows.filter(r => !isNaN(r.v) || !isNaN(r.i) || !isNaN(r.temp));
+  if (!valid.length) {
+    document.getElementById("statusText").textContent = "Keine Daten im Zeitraum";
+    return;
+  }
+  const last = valid[valid.length - 1];
+  const ageMin = (Date.now() - last.t) / 60000;
+
+  // Status
+  const dot = document.getElementById("dot");
+  dot.className = "dot " + (ageMin < 15 ? "ok" : "old");
+  document.getElementById("statusText").textContent =
+    "Zuletzt: " + (ageMin < 1 ? "gerade eben" : ageMin < 60 ? "vor " + Math.round(ageMin) + " Min" : new Date(last.t).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }));
+
+  // Werte
+  const smallI = Math.abs(last.i) < 1;
+  document.getElementById("vVal").textContent = fmt(last.v, 2);
+  document.getElementById("iVal").textContent = smallI ? fmt(last.i * 1000, 1) : fmt(last.i, 2);
+  document.getElementById("iUnit").textContent = smallI ? "mA" : "A";
+  document.getElementById("iSub").textContent = isNaN(last.i) ? " " : (last.i > 0.05 ? "lädt" : last.i < -0.05 ? "entlädt" : "Ruhe");
+  const p = last.v * last.i;
+  document.getElementById("pVal").textContent = Math.abs(p) < 10 ? fmt(p, 2) : fmt(p, 0);
+  document.getElementById("tVal").textContent = fmt(last.temp, 1);
+
+  // Min/Max im Zeitraum
+  const vs = valid.map(r => r.v).filter(x => !isNaN(x));
+  if (vs.length) document.getElementById("vSub").textContent = "min " + fmt(Math.min(...vs), 1) + " · max " + fmt(Math.max(...vs), 1);
+  const ts = valid.map(r => r.temp).filter(x => !isNaN(x));
+  if (ts.length) document.getElementById("tSub").textContent = "min " + fmt(Math.min(...ts), 1) + " · max " + fmt(Math.max(...ts), 1);
+
+  // Ladezustand
+  const soc = isNaN(last.v) ? NaN : Math.round(socFromVoltage(last.v));
+  document.getElementById("soc").textContent = isNaN(soc) ? "–" : soc + " %";
+  const bar = document.getElementById("socBar");
+  bar.style.width = (isNaN(soc) ? 0 : soc) + "%";
+  bar.style.background = soc >= 50 ? "var(--green)" : soc >= 25 ? "var(--yellow)" : "var(--red)";
+  document.getElementById("socType").textContent = (S.type === "lifepo4" ? "LiFePO4" : "Blei") + " · " + S.blocks + "×12 V";
+
+  // Warnungen
+  const warns = [];
+  if (!isNaN(last.v) && last.v < S.warnV) warns.push("⚠️ Spannung niedrig: " + fmt(last.v, 2) + " V (Grenze " + fmt(S.warnV, 1) + " V)");
+  if (!isNaN(last.temp) && last.temp > 40) warns.push("🔥 Batterie warm: " + fmt(last.temp, 1) + " °C");
+  if (!isNaN(last.temp) && last.temp < 0) warns.push("❄️ Frost an der Batterie: " + fmt(last.temp, 1) + " °C");
+  if (!demo && ageMin > 15) warns.push("📡 Seit " + Math.round(ageMin) + " Minuten keine neuen Daten");
+  const wb = document.getElementById("warnBanner");
+  wb.innerHTML = warns.join("<br>");
+  wb.classList.toggle("show", warns.length > 0);
+
+  // Diagramme
+  const useMilli = valid.every(r => isNaN(r.i) || Math.abs(r.i) < 1);
+  document.getElementById("cIunit").textContent = useMilli ? "mA" : "A";
+  charts.v.data.datasets[0].data = valid.filter(r => !isNaN(r.v)).map(r => ({ x: r.t, y: r.v }));
+  charts.i.data.datasets[0].data = valid.filter(r => !isNaN(r.i)).map(r => ({ x: r.t, y: useMilli ? r.i * 1000 : r.i }));
+  charts.t.data.datasets[0].data = valid.filter(r => !isNaN(r.temp)).map(r => ({ x: r.t, y: r.temp }));
+  Object.values(charts).forEach(c => c.update());
+}
+
+async function refresh() {
+  try {
+    render(await fetchData());
+  } catch (e) {
+    document.getElementById("dot").className = "dot old";
+    document.getElementById("statusText").textContent = "Fehler: " + e.message;
+  }
+}
+
+// ---------- Bedienung ----------
+document.getElementById("range").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  range = b.dataset.range;
+  document.querySelectorAll("#range button").forEach(x => x.classList.toggle("active", x === b));
+  refresh();
+});
+
+const dlg = document.getElementById("dlg");
+document.getElementById("btnSettings").onclick = () => {
+  document.getElementById("sChannel").value = S.channel;
+  document.getElementById("sKey").value = S.key;
+  document.getElementById("sType").value = S.type;
+  document.getElementById("sBlocks").value = S.blocks;
+  document.getElementById("sWarnV").value = S.warnV;
+  document.getElementById("sUnit").value = S.unit;
+  dlg.showModal();
+};
+document.getElementById("btnCancel").onclick = () => dlg.close();
+document.getElementById("btnSave").onclick = () => {
+  S = {
+    channel: document.getElementById("sChannel").value.trim(),
+    key: document.getElementById("sKey").value.trim(),
+    type: document.getElementById("sType").value,
+    blocks: parseInt(document.getElementById("sBlocks").value) || 3,
+    warnV: parseFloat(document.getElementById("sWarnV").value) || DEFAULTS.warnV,
+    unit: document.getElementById("sUnit").value
+  };
+  saveSettings(S);
+  dlg.close();
+  refresh();
+};
+
+refresh();
+setInterval(refresh, 60000);
+</script>
+</body>
+</html>
